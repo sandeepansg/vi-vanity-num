@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vanity Number Generator v0.1.1</title>
+    <style>
+        :root {
+            --color-1: #0a0e1a;  --color-2: #1a1f2e;  --color-3: #2a3441;  --color-4: #3a4a5c;
+            --color-5: #4a6077;  --color-6: #6a8095;  --color-7: #8aa0b5;  --color-8: #aac0d5;
+            --color-9: #cae0f5;  --color-10: #2563eb; --color-11: #dc2626; --color-12: #16a34a;
+        }
+        [data-theme="dark"] {
+            --bg-primary: var(--color-1); --bg-secondary: var(--color-2); --bg-tertiary: var(--color-3); --bg-hover: var(--color-4);
+            --text-primary: var(--color-9); --text-secondary: var(--color-8); --text-muted: var(--color-7);
+            --border-primary: var(--color-5); --border-secondary: var(--color-4); --border-focus: var(--color-10);
+            --accent-primary: var(--color-10); --accent-success: var(--color-12); --accent-error: var(--color-11);
+        }
+        [data-theme="light"] {
+            --bg-primary: var(--color-9); --bg-secondary: var(--color-8); --bg-tertiary: var(--color-9); --bg-hover: var(--color-7);
+            --text-primary: var(--color-1); --text-secondary: var(--color-2); --text-muted: var(--color-4);
+            --border-primary: var(--color-5); --border-secondary: var(--color-6); --border-focus: var(--color-10);
+            --accent-primary: var(--color-10); --accent-success: var(--color-12); --accent-error: var(--color-11);
+        }
+        .terminal-theme {
+            --terminal-bg: var(--color-1); --terminal-text: var(--color-8); --terminal-border: var(--color-4);
+            --terminal-success: var(--color-12); --terminal-error: var(--color-11); --terminal-warning: var(--color-10); --terminal-info: var(--color-7);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg-primary); color: var(--text-primary); 
+            line-height: 1.4; transition: all 0.3s ease; height: 100vh; overflow: hidden; 
+        }
+        .app-container { height: 100vh; display: grid; grid-template-rows: auto 1fr auto; padding: 8px; gap: 8px; }
+        .header { background: var(--bg-secondary); border: 2px solid var(--border-primary); border-radius: 6px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+        .main-workspace { display: grid; grid-template-columns: 300px 1fr; gap: 8px; min-height: 0; }
+        .controls-column { display: grid; grid-template-rows: 1fr 1fr 1fr; gap: 8px; height: fit-content; }
+        .results-column { display: grid; grid-template-rows: 2fr 1fr; gap: 8px; min-height: 0; }
+        .results-column.console-hidden { grid-template-rows: 1fr; }
+        .footer { background: var(--bg-secondary); border: 2px solid var(--border-secondary); border-radius: 6px; padding: 6px 10px; text-align: center; }
+        .card { background: var(--bg-secondary); border: 2px solid var(--border-primary); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; }
+        .card-title { color: var(--text-secondary); font-size: 1rem; margin-bottom: 6px; font-weight: 600; }
+        .app-title { color: var(--text-secondary); font-size: 1.4rem; font-weight: 600; }
+        .theme-controls { display: flex; align-items: center; gap: 8px; }
+        .theme-switch { position: relative; width: 40px; height: 20px; }
+        .theme-switch input { opacity: 0; width: 0; height: 0; }
+        .theme-slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg-tertiary); border: 2px solid var(--border-primary); transition: 0.3s; border-radius: 20px; }
+        .theme-slider:before { position: absolute; content: ""; height: 12px; width: 12px; left: 2px; bottom: 2px; background: var(--text-secondary); transition: 0.3s; border-radius: 50%; }
+        input:checked + .theme-slider { background: var(--accent-primary); }
+        input:checked + .theme-slider:before { transform: translateX(16px); background: var(--color-9); }
+        .theme-label { color: var(--text-muted); font-size: 11px; font-weight: 500; }
+        .input-group { flex: 1; display: flex; flex-direction: column; }
+        .input-label { color: var(--text-muted); margin-bottom: 4px; font-weight: 500; font-size: 10px; }
+        .input-field { flex: 1; padding: 6px; background: var(--bg-tertiary); color: var(--text-primary); border: 2px solid var(--border-primary); border-radius: 4px; font-family: 'Courier New', monospace; font-size: 11px; resize: none; transition: all 0.3s ease; }
+        .input-field:focus { outline: none; border-color: var(--border-focus); box-shadow: 0 0 4px rgba(37, 99, 235, 0.3); }
+        .input-field::placeholder { color: var(--text-muted); opacity: 0.7; }
+        .status-display { background: var(--bg-tertiary); border: 2px solid var(--border-secondary); border-radius: 4px; padding: 4px; margin-top: 4px; }
+        .status-item { display: flex; justify-content: space-between; margin-bottom: 2px; }
+        .status-item:last-child { margin-bottom: 0; }
+        .status-label { color: var(--text-muted); font-size: 9px; font-weight: 500; }
+        .status-value { color: var(--text-primary); font-size: 9px; font-weight: 600; }
+        .control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+        .control-row:last-child { margin-bottom: 0; }
+        .checkbox-group { display: flex; align-items: center; gap: 4px; }
+        .checkbox { width: 12px; height: 12px; cursor: pointer; accent-color: var(--accent-primary); }
+        .checkbox-label { color: var(--text-secondary); cursor: pointer; font-size: 11px; font-weight: 500; }
+        .dropdown-group { display: flex; align-items: center; gap: 4px; }
+        .dropdown { padding: 4px 6px; background: var(--bg-tertiary); color: var(--text-primary); border: 2px solid var(--border-primary); border-radius: 4px; cursor: pointer; font-size: 11px; font-family: inherit; }
+        .dropdown:focus { outline: none; border-color: var(--border-focus); }
+        .dropdown:disabled { opacity: 0.5; cursor: not-allowed; background: var(--bg-hover); color: var(--text-muted); }
+        .range-group { display: flex; flex-direction: column; gap: 3px; width: 100%; margin-bottom: 6px; }
+        .range-label { color: var(--text-secondary); font-size: 11px; font-weight: 500; }
+        .range-container { position: relative; height: 20px; }
+        .range-track { position: absolute; top: 8px; left: 0; right: 0; height: 4px; background: var(--border-primary); border-radius: 2px; }
+        .range-fill { position: absolute; top: 8px; height: 4px; background: var(--accent-primary); border-radius: 2px; }
+        .range-input { position: absolute; top: 0; width: 100%; height: 20px; opacity: 0; cursor: pointer; }
+        .range-thumb { position: absolute; top: 4px; width: 12px; height: 12px; background: var(--accent-primary); border: 2px solid var(--bg-primary); border-radius: 50%; cursor: pointer; transform: translateX(-50%); }
+        .range-values { display: flex; justify-content: space-between; font-size: 9px; color: var(--text-muted); }
+        .btn { padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 600; font-family: inherit; transition: all 0.2s ease; }
+        .btn-primary { background: var(--accent-primary); color: var(--color-9); }
+        .btn-secondary { background: var(--bg-hover); color: var(--text-secondary); }
+        .btn-danger { background: var(--accent-error); color: var(--color-9); }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .export-group { display: flex; align-items: center; gap: 2px; }
+        .export-group .btn { border-radius: 4px 0 0 4px; }
+        .export-group .dropdown { border-radius: 0 4px 4px 0; border-left: none; padding: 6px 8px; }
+        .results-container { background: var(--bg-secondary); border: 2px solid var(--border-primary); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+        .results-table-wrapper { flex: 1; overflow: auto; margin-bottom: 8px; min-height: 0; position: relative; }
+        .results-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+        .results-table th, .results-table td { padding: 4px 6px; border: 1px solid var(--border-secondary); text-align: left; }
+        .results-table th { background: var(--bg-hover); color: var(--text-secondary); font-weight: 600; position: sticky; top: 0; z-index: 1; }
+        .results-table td { background: var(--bg-tertiary); color: var(--text-primary); }
+        .results-table tr:hover td { background: var(--bg-hover); }
+        .pagination-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+        .pagination-info { color: var(--text-muted); font-size: 10px; }
+        .pagination-buttons { display: flex; gap: 4px; }
+        .pagination-btn { padding: 4px 8px; border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 3px; cursor: pointer; font-size: 10px; }
+        .pagination-btn:hover:not(:disabled) { background: var(--bg-hover); }
+        .pagination-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .pagination-btn.active { background: var(--accent-primary); color: var(--color-9); }
+        .console-container { background: var(--bg-secondary); border: 2px solid var(--border-primary); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; max-height: 30vh; }
+        .console-container.hidden { display: none; }
+        .console-output { flex: 1; background: var(--terminal-bg); border: 2px solid var(--terminal-border); border-radius: 4px; padding: 6px; font-family: 'Courier New', monospace; font-size: 10px; color: var(--terminal-text); overflow-y: auto; white-space: pre-wrap; line-height: 1.2; }
+        .console-output .success { color: var(--terminal-success); font-weight: 600; }
+        .console-output .error { color: var(--terminal-error); font-weight: 600; }
+        .console-output .warning { color: var(--terminal-warning); font-weight: 600; }
+        .console-output .info { color: var(--terminal-info); }
+        .console-output::-webkit-scrollbar { width: 4px; }
+        .console-output::-webkit-scrollbar-track { background: var(--terminal-bg); }
+        .console-output::-webkit-scrollbar-thumb { background: var(--terminal-border); border-radius: 2px; }
+        .footer-text { color: var(--text-muted); font-size: 9px; }
+        @media (max-width: 1024px) {
+            .main-workspace { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 8px; }
+            .controls-column { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto; gap: 8px; }
+            .results-column { grid-template-rows: 1fr auto; min-height: 0; }
+            .results-column.console-hidden { grid-template-rows: 1fr; }
+            .console-container { max-height: 25vh; }
+        }
+    </style>
+</head>
+<body data-theme="dark">
+    <div class="app-container">
+        <header class="header">
+            <h1 class="app-title">Vanity Number Generator v0.1.1</h1>
+            <div class="theme-controls">
+                <label class="theme-switch">
+                    <input type="checkbox" id="themeToggle" onchange="InternalAPI.toggleTheme()">
+                    <span class="theme-slider"></span>
+                </label>
+                <span class="theme-label">Light Mode</span>
+            </div>
+        </header>
+
+        <div class="main-workspace">
+            <div class="controls-column">
+                <div class="card">
+                    <h2 class="card-title">Prefix Numbers</h2>
+                    <div class="input-group">
+                        <label class="input-label">Enter prefixes (comma, space, semicolon or newline separated):</label>
+                        <textarea class="input-field" id="prefixInput" placeholder="7450, 7890, 8017..." oninput="InternalAPI.handleInputChange('prefix')">7450, 7890, 8017, 8479, 8697, 9051, 9062, 9073, 9674, 9830, 9836</textarea>
+                    </div>
+                    <div class="status-display">
+                        <div class="status-item"><span class="status-label">Valid:</span><span class="status-value" id="prefixValidCount">11</span></div>
+                        <div class="status-item"><span class="status-label">Invalid:</span><span class="status-value" id="prefixInvalidCount">0</span></div>
+                        <div class="status-item"><span class="status-label">Max Length:</span><span class="status-value" id="prefixLongestLength">4</span></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 class="card-title">Key Sequences</h2>
+                    <div class="input-group">
+                        <label class="input-label">Enter key sequences (comma, space, semicolon or newline separated):</label>
+                        <textarea class="input-field" id="keyInput" placeholder="Enter key sequences..." oninput="InternalAPI.handleInputChange('key')"></textarea>
+                    </div>
+                    <div class="status-display">
+                        <div class="status-item"><span class="status-label">Valid:</span><span class="status-value" id="keyValidCount">0</span></div>
+                        <div class="status-item"><span class="status-label">Invalid:</span><span class="status-value" id="keyInvalidCount">0</span></div>
+                        <div class="status-item"><span class="status-label">Max Length:</span><span class="status-value" id="keyLongestLength">0</span></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 class="card-title">Generation Controls</h2>
+                    <div class="control-row">
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="uniqueCheck" class="checkbox" checked>
+                            <label for="uniqueCheck" class="checkbox-label">Unique</label>
+                        </div>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="consoleToggle" class="checkbox" checked>
+                            <label for="consoleToggle" class="checkbox-label">Show Console</label>
+                        </div>
+                    </div>
+                    <div class="control-row">
+                        <div class="dropdown-group">
+                            <input type="checkbox" id="runsCheck" class="checkbox">
+                            <label for="runsCheck" class="checkbox-label">Runs:</label>
+                            <select id="runsDropdown" class="dropdown" disabled>
+                                <option value="any">any</option>
+                                <option value="ascending">ascending</option>
+                                <option value="descending">descending</option>
+                                <option value="mixed">mixed</option>
+                                <option value="non">non</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="range-group">
+                        <div class="range-label">Run Length Range</div>
+                        <div class="range-container">
+                            <div class="range-track"></div>
+                            <div class="range-fill" id="rangeFill"></div>
+                            <input type="range" class="range-input" id="minRange" min="2" max="8" value="3">
+                            <input type="range" class="range-input" id="maxRange" min="2" max="8" value="6">
+                            <div class="range-thumb" id="minThumb"></div>
+                            <div class="range-thumb" id="maxThumb"></div>
+                        </div>
+                        <div class="range-values">
+                            <span>Min: <span id="minValue">3</span></span>
+                            <span>Max: <span id="maxValue">6</span></span>
+                        </div>
+                    </div>
+                    <div class="control-row">
+                        <button class="btn btn-primary" onclick="InternalAPI.generateNumbers()">Generate</button>
+                        <div class="export-group">
+                            <button class="btn btn-secondary" onclick="InternalAPI.exportData()">Export</button>
+                            <select id="exportFormat" class="dropdown">
+                                <option value="txt">TXT</option>
+                                <option value="csv">CSV</option>
+                                <option value="json">JSON</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="control-row">
+                        <button class="btn btn-secondary" onclick="InternalAPI.clearAll()">Clear All</button>
+                        <button class="btn btn-danger" onclick="InternalAPI.resetSystem()">Reset System</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="results-column">
+                <div class="results-container">
+                    <h2 class="card-title">Generated Numbers</h2>
+                    <div class="results-table-wrapper">
+                        <table class="results-table">
+                            <thead>
+                                <tr><th>Index</th><th>Prefix</th><th>Number</th><th>Keys</th><th>Runs</th><th>Longest Run</th><th>Prime</th><th>Digit Sum</th><th>Digital Root</th></tr>
+                            </thead>
+                            <tbody id="resultsTableBody">
+                                <tr><td colspan="9" style="text-align: center; color: var(--text-muted); font-style: italic; padding: 20px;">No data generated yet. Click "Generate" to populate results.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-controls">
+                        <div class="pagination-info" id="paginationInfo">0 of 0 results</div>
+                        <div class="pagination-buttons">
+                            <button class="pagination-btn" onclick="InternalAPI.paginationFirst()" disabled>First</button>
+                            <button class="pagination-btn" onclick="InternalAPI.paginationPrev()" disabled>Prev</button>
+                            <button class="pagination-btn" onclick="InternalAPI.paginationNext()" disabled>Next</button>
+                            <button class="pagination-btn" onclick="InternalAPI.paginationLast()" disabled>Last</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="console-container terminal-theme" id="consoleContainer">
+                    <h2 class="card-title">Console Output</h2>
+                    <div class="console-output" id="consoleOutput"></div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <div class="footer-text">Vanity Number Generator v0.1.1 | © <span id="currentYear">2025</span> Sandeepan Sengupta | MIT License</div>
+        </footer>
+    </div>
+
+    <script src="ui-logic.js"></script>
+    <script src="business-logic.js"></script>
+    <script src="internal-api.js"></script>
+</body>
+</html>
